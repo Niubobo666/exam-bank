@@ -226,6 +226,13 @@
       </div>
       <div class="sec-title">三门课程</div>
       ${cards}
+      <div class="sec-title">新增模块</div>
+      <button class="card tap" data-nav="#/wb">
+        <div class="grow"><div class="name">公司金融单词本</div>
+        <div class="desc">201 个专业术语 · 英文看中文 · 不会/模糊/已掌握</div></div><div class="chev">›</div></button>
+      <button class="card tap" data-nav="#/mcq">
+        <div class="grow"><div class="name">金融政策选择题</div>
+        <div class="desc">229 道四选一 · 错题本 · 收藏 · 模拟测试</div></div><div class="chev">›</div></button>
       <div class="sec-title">综合</div>
       <button class="card tap" data-nav="#/p/${encodeURIComponent('综合')}/综合复习?mode=random">
         <div class="grow"><div class="name">综合复习（跨科目随机）</div>
@@ -533,16 +540,31 @@
     else if (seg === 'wrong') { html = viewWrong(); title = '错题复习'; showBack = true; }
     else if (seg === 'stats') { html = viewStats(); title = '学习记录'; showBack = true; }
     else if (seg === 'gallery') { html = viewGallery(); title = '导图与骨架图'; showBack = true; }
+    else if (seg === 'wb') { html = viewWB(); title = '公司金融单词本'; showBack = true; }
+    else if (seg === 'wbs') { html = viewWBS(); title = '单词本 · 背诵'; showBack = true; }
+    else if (seg === 'wbb') { html = viewWBB(); title = '单词本 · 快速浏览'; showBack = true; }
+    else if (seg === 'mcq') { html = viewMCQ(); title = '金融政策选择题'; showBack = true; }
+    else if (seg === 'mcqq') { html = viewMCQQ(); title = '选择题练习'; showBack = true; }
+    else if (seg === 'mcqw') { html = viewMCQW(); title = '选择题错题本'; showBack = true; }
+    else if (seg === 'mcqf') { html = viewMCQF(); title = '选择题收藏'; showBack = true; }
+    else if (seg === 'mock') { html = viewMockSetup(); title = '模拟测试'; showBack = true; }
+    else if (seg === 'mockrun') { html = viewMockRun(); title = '模拟测试'; showBack = true; }
+    else if (seg === 'mockres') { html = viewMockRes(); title = '测试结果'; showBack = true; }
     else { html = viewHome(); }
 
     $('#view').innerHTML = html;
     $('#title').textContent = title;
     $('#back').hidden = !showBack;
-    document.body.classList.toggle('no-foot', seg === 'p');
+    document.body.classList.toggle('no-foot', ['p', 'wbs', 'mcqq', 'mockrun'].includes(seg));
 
     // 计数器
     const s = S.session;
-    $('#counter').textContent = (seg === 'p' && s && s.ids.length) ? `${s.idx + 1}/${s.ids.length}` : '';
+    let cnt = '';
+    if (seg === 'p' && s && s.ids.length) cnt = `${s.idx + 1}/${s.ids.length}`;
+    if (seg === 'wbs' && WB.sess && WB.sess.ids.length) cnt = `${WB.sess.idx + 1}/${WB.sess.ids.length}`;
+    if (seg === 'mcqq' && MQ.sess && MQ.sess.ids.length) cnt = `${MQ.sess.idx + 1}/${MQ.sess.ids.length}`;
+    if (seg === 'mockrun' && MQ.mock) cnt = `${MQ.mock.idx + 1}/${MQ.mock.ids.length}`;
+    $('#counter').textContent = cnt;
 
     if (!S.session && seg !== 'p') { /* keep */ }
   }
@@ -667,7 +689,11 @@
 
   /* ---------------- 备份 / 恢复 ---------------- */
   function exportData() {
-    const payload = { app: 'exam-bank', version: 1, exportedAt: new Date().toISOString(), progress: S.progress, log: S.log };
+    const payload = {
+      app: 'exam-bank', version: 2, exportedAt: new Date().toISOString(),
+      progress: S.progress, log: S.log,
+      wbProgress: WB.prog, mcqProgress: MQ.prog, mockLog: MQ.mockLog
+    };
     const blob = new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -684,9 +710,14 @@
     let obj;
     try { obj = JSON.parse(await f.text()); } catch (e) { return toast('文件不是有效的 JSON'); }
     if (!obj || typeof obj.progress !== 'object') return toast('文件内容不是学习记录');
-    if (!confirm(`将用文件中的记录覆盖当前设备：${Object.keys(obj.progress).length} 条题目记录、${(obj.log || []).length} 条练习记录。确定恢复？`)) return;
+    const wbN = obj.wbProgress ? Object.keys(obj.wbProgress).length : 0;
+    const mqN = obj.mcqProgress ? Object.keys(obj.mcqProgress).length : 0;
+    if (!confirm(`将用文件中的记录覆盖当前设备：${Object.keys(obj.progress).length} 条原有题库记录、${wbN} 个单词、${mqN} 道选择题记录。确定恢复？`)) return;
     S.progress = obj.progress || {};
     S.log = obj.log || [];
+    if (obj.wbProgress) { WB.prog = obj.wbProgress; await idbSet('wbProgress', WB.prog); }
+    if (obj.mcqProgress) { MQ.prog = obj.mcqProgress; await idbSet('mcqProgress', MQ.prog); }
+    if (obj.mockLog) { MQ.mockLog = obj.mockLog; await idbSet('mockLog', MQ.mockLog); }
     await idbSet('progress', S.progress);
     await idbSet('log', S.log);
     toast('已恢复学习记录');
@@ -703,12 +734,22 @@
         const g = await fetch('data/gallery.json', { cache: 'no-cache' });
         S.gallery = await g.json();
       } catch (e) { S.gallery = []; }
+      const wb = await (await fetch('data/wordbook.json', { cache: 'no-cache' })).json();
+      WB.terms = wb.terms || [];
+      WB.chapters = (wb.meta && wb.meta.chapters) || [];
+      WB.terms.forEach(t => { WB.byId[t.id] = t; });
+      const mq = await (await fetch('data/policy_mcq.json', { cache: 'no-cache' })).json();
+      MQ.items = mq || [];
+      MQ.items.forEach(q => { MQ.byId[q.id] = q; });
     } catch (e) {
       $('#view').innerHTML = '<div class="empty">题库加载失败：请检查网络后重试。<br>如果是离线打开，请先联网打开过一次。</div>';
       return;
     }
     S.progress = (await idbGet('progress')) || {};
     S.log = (await idbGet('log')) || [];
+    WB.prog = (await idbGet('wbProgress')) || {};
+    MQ.prog = (await idbGet('mcqProgress')) || {};
+    MQ.mockLog = (await idbGet('mockLog')) || [];
     if (!location.hash) location.hash = '#/';
     render();
 
@@ -716,6 +757,627 @@
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
   }
+
+  /* =========================================================
+     新增模块一：公司金融单词本
+     ========================================================= */
+  const WB = { terms: [], byId: {}, prog: {}, sess: null };
+
+  const WB_STATUS = { new: '未学', unknown: '不会', vague: '模糊', mastered: '已掌握' };
+
+  function wbStatus(id) { const r = WB.prog[id]; return r ? r.status : 'new'; }
+
+  function wbSetStatus(id, st) {
+    const old = WB.prog[id] || {};
+    WB.prog[id] = { status: st, lastReviewed: Date.now(), reviews: (old.reviews || 0) + 1 };
+    idbSet('wbProgress', WB.prog);
+  }
+
+  function wbStats() {
+    const s = { total: WB.terms.length, seen: 0, mastered: 0, vague: 0, unknown: 0 };
+    WB.terms.forEach(t => {
+      const st = wbStatus(t.id);
+      if (st !== 'new') s.seen++;
+      if (st === 'mastered') s.mastered++;
+      else if (st === 'vague') s.vague++;
+      else if (st === 'unknown') s.unknown++;
+    });
+    s.rate = s.seen ? Math.round(100 * s.mastered / s.seen) : 0;
+    return s;
+  }
+
+  function wbList(scope, ch) {
+    let arr = WB.terms.slice();
+    if (ch) arr = arr.filter(t => t.chapter === ch);
+    if (scope === 'star') arr = arr.filter(t => t.importance === '必背');
+    if (scope === 'weak') arr = arr.filter(t => ['unknown', 'vague'].includes(wbStatus(t.id)));
+    return arr;
+  }
+
+  function viewWB() {
+    const s = wbStats();
+    const chapters = WB.chapters || [];
+    const opts = chapters.map(c => `<option value="${esc(c.name)}">${esc(c.name)}（${c.count}）</option>`).join('');
+    return `
+      <div class="card">
+        <div class="name">公司金融单词本</div>
+        <div class="desc">共 ${s.total} 个术语 · 英文 → 想中文 → 点开看答案</div>
+        <div class="bar"><i style="width:${s.rate}%"></i></div>
+        <div class="row wrap" style="margin-top:8px;gap:14px">
+          <div><b>${s.seen}</b> <span class="muted">已学</span></div>
+          <div><b>${s.mastered}</b> <span class="muted">已掌握</span></div>
+          <div><b>${s.vague}</b> <span class="muted">模糊</span></div>
+          <div><b>${s.unknown}</b> <span class="muted">不会</span></div>
+          <div><b>${s.rate}%</b> <span class="muted">掌握率</span></div>
+        </div>
+      </div>
+
+      <div class="row" style="gap:10px;margin-bottom:12px">
+        <button class="btn" style="flex:1" data-wb-start="order|all|">顺序背诵</button>
+        <button class="btn soft" style="flex:1" data-wb-start="random|all|">随机背诵</button>
+      </div>
+
+      <div class="card">
+        <div class="name" style="font-size:15px">按章节 / 主题背</div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <select id="wb-ch" class="input" style="min-height:42px;padding:8px;flex:1">
+            <option value="">全部章节</option>${opts}
+          </select>
+          <button class="btn sm" data-wb-chapter>开始</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row wrap" style="gap:8px">
+          <button class="btn sm soft" data-wb-start="order|star|">重点词汇（必背 ${WB.terms.filter(t => t.importance === '必背').length}）</button>
+          <button class="btn sm warn" data-wb-start="order|weak|">薄弱词汇（${s.unknown + s.vague}）</button>
+          <button class="btn sm ghost" data-nav="#/wbb">快速浏览</button>
+        </div>
+        <div class="desc" style="margin-top:8px">重点词汇＝原表标 ★★★「必背」的术语；薄弱词汇＝标记过「不会/模糊」的术语。</div>
+      </div>`;
+  }
+
+  function wbEnsureSess() {
+    const mode = S.query.get('mode') || 'order';
+    const scope = S.query.get('scope') || 'all';
+    const ch = S.query.get('ch') || '';
+    const s = WB.sess;
+    if (!s || s.scope !== scope || s.ch !== ch || s.mode !== mode) {
+      let ids = wbList(scope, ch).map(t => t.id);
+      if (mode === 'random') ids = ids.slice().sort(() => Math.random() - 0.5);
+      WB.sess = { ids, idx: 0, revealed: false, mode, scope, ch };
+    }
+    return WB.sess;
+  }
+
+  function viewWBS() {
+    const s = wbEnsureSess();
+    if (!s.ids.length) {
+      return `<div class="empty">这一组没有术语。<br><br><button class="btn ghost" data-nav="#/wb">返回单词本</button></div>`;
+    }
+    if (s.idx >= s.ids.length) s.idx = s.ids.length - 1;
+    const t = WB.byId[s.ids[s.idx]];
+    const st = wbStatus(t.id);
+    return `
+      <div class="qmeta">
+        <span class="pill">${esc(t.chapter)}</span>
+        <span class="pill ${t.importance === '必背' ? 'r' : 'g'}">${esc(t.importance)}</span>
+        ${t.abbr ? `<span class="pill">${esc(t.abbr)}</span>` : ''}
+        <span class="muted">第 ${t.num} / ${WB.terms.length} 词</span>
+      </div>
+      <div class="card" id="wb-card" data-wb-toggle>
+        <div class="wb-en">${esc(t.english)}</div>
+        ${s.revealed ? `
+          <div class="wb-cn">${esc(t.chinese)}</div>
+          <div class="wb-note">${esc(t.note)}</div>` : `
+          <div class="wb-hint">先想出中文意思，再点这里看答案</div>`}
+      </div>
+      <div class="mark-row">
+        <button class="btn bad ${st === 'unknown' ? '' : 'ghost'}" data-wb-mark="unknown">不会</button>
+        <button class="btn warn ${st === 'vague' ? '' : 'ghost'}" data-wb-mark="vague">模糊</button>
+        <button class="btn ok ${st === 'mastered' ? '' : 'ghost'}" data-wb-mark="mastered">已掌握</button>
+      </div>
+      <div class="controls">
+        <button class="btn ghost" data-wb-step="-1">上一个</button>
+        <button class="btn" data-wb-toggle>${s.revealed ? '收起中文' : '显示中文'}</button>
+        <button class="btn ghost" data-wb-step="1">下一个</button>
+      </div>`;
+  }
+
+  function viewWBB() {
+    const ch = S.query.get('ch') || '';
+    const chapters = WB.chapters || [];
+    const opts = chapters.map(c => `<option value="${esc(c.name)}" ${c.name === ch ? 'selected' : ''}>${esc(c.name)}（${c.count}）</option>`).join('');
+    const arr = wbList('all', ch);
+    const rows = arr.map(t => `<div class="list-item">
+        <div class="row" style="align-items:baseline;gap:8px">
+          <b style="font-size:16px">${esc(t.english)}</b>
+          ${t.abbr ? `<span class="muted">${esc(t.abbr)}</span>` : ''}
+          <span class="pill ${t.importance === '必背' ? 'r' : 'g'}">${esc(t.importance)}</span>
+        </div>
+        <div style="margin-top:4px">${esc(t.chinese)}</div>
+        <div class="muted" style="margin-top:3px">${esc(t.note)}</div>
+      </div>`).join('');
+    return `
+      <div class="row" style="gap:8px;margin-bottom:10px">
+        <select id="wb-ch" class="input" style="min-height:42px;padding:8px;flex:1">
+          <option value="">全部章节</option>${opts}
+        </select>
+      </div>
+      <div class="muted" style="margin-bottom:8px">共 ${arr.length} 条，英文与中文一起显示，适合考前快速过一遍。</div>
+      ${rows}`;
+  }
+
+  /* =========================================================
+     新增模块二：金融政策选择题
+     ========================================================= */
+  const MQ = { items: [], byId: {}, prog: {}, sess: null, mock: null, mockLog: [] };
+
+  function mqRec(id) { return MQ.prog[id] || null; }
+  function mqIsWrong(id) { const r = mqRec(id); return !!(r && r.wrong); }
+  function mqIsFav(id) { const r = mqRec(id); return !!(r && r.fav); }
+  function mqStatus(id) { const r = mqRec(id); return r ? r.status : 'new'; }
+
+  function mqMark(id, ok) {
+    const r = MQ.prog[id] || { status: 'new', wrong: false, wrongCount: 0, correct: 0, fav: false };
+    r.lastSeenAt = Date.now();
+    if (ok) {
+      r.correct = (r.correct || 0) + 1;
+      if (r.status === 'new') r.status = 'learning';
+    } else {
+      r.wrong = true;
+      r.wrongCount = (r.wrongCount || 0) + 1;
+      r.lastWrongAt = Date.now();
+      r.status = 'learning';
+    }
+    MQ.prog[id] = r;
+    idbSet('mcqProgress', MQ.prog);
+  }
+
+  function mqSetMaster(id, val) {
+    const r = MQ.prog[id] || { status: 'new', wrong: false, wrongCount: 0, correct: 0, fav: false };
+    r.status = val ? 'mastered' : 'learning';
+    if (val) r.wrong = false;
+    r.updated = Date.now();
+    MQ.prog[id] = r;
+    idbSet('mcqProgress', MQ.prog);
+  }
+
+  function mqToggleFav(id) {
+    const r = MQ.prog[id] || { status: 'new', wrong: false, wrongCount: 0, correct: 0 };
+    r.fav = !r.fav;
+    MQ.prog[id] = r;
+    idbSet('mcqProgress', MQ.prog);
+    return r.fav;
+  }
+
+  function mqStats() {
+    const s = { total: MQ.items.length, seen: 0, correct: 0, wrong: 0, fav: 0, mastered: 0 };
+    MQ.items.forEach(q => {
+      const r = mqRec(q.id);
+      if (r && (r.correct || r.wrongCount)) s.seen++;
+      if (r && r.wrong) s.wrong++;
+      if (r && r.fav) s.fav++;
+      if (r && r.status === 'mastered') s.mastered++;
+    });
+    return s;
+  }
+
+  function mqLectures() {
+    const m = new Map();
+    MQ.items.forEach(q => { m.set(q.lecture, (m.get(q.lecture) || 0) + 1); });
+    return Array.from(m.entries());
+  }
+
+  function viewMCQ() {
+    const s = mqStats();
+    const lecs = mqLectures();
+    const opts = lecs.map(([k, n]) => `<option value="${esc(k)}">${esc(k)}（${n} 题）</option>`).join('');
+    return `
+      <div class="card">
+        <div class="name">金融政策选择题</div>
+        <div class="desc">229 道四选一，覆盖名词解释 / 简答 / 论述考点，答完可回看原知识点</div>
+        <div class="row wrap" style="margin-top:8px;gap:14px">
+          <div><b>${s.total}</b> <span class="muted">总题数</span></div>
+          <div><b>${s.seen}</b> <span class="muted">已做</span></div>
+          <div><b>${s.wrong}</b> <span class="muted">错题</span></div>
+          <div><b>${s.fav}</b> <span class="muted">收藏</span></div>
+        </div>
+      </div>
+
+      <div class="row" style="gap:10px;margin-bottom:12px">
+        <button class="btn" style="flex:1" data-mq-start="all">全部顺序</button>
+        <button class="btn soft" style="flex:1" data-mq-start="random">随机练习</button>
+      </div>
+
+      <div class="card">
+        <div class="name" style="font-size:15px">按讲 / 章节练习</div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <select id="mq-lec" class="input" style="min-height:42px;padding:8px;flex:1">${opts}</select>
+          <button class="btn sm" data-mq-chapter>开始</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="name" style="font-size:15px">专项</div>
+        <div class="row wrap" style="gap:8px;margin-top:8px">
+          <button class="btn sm bad" data-nav="#/mcqw">错题本（${s.wrong}）</button>
+          <button class="btn sm warn" data-nav="#/mcqf">收藏（${s.fav}）</button>
+          <button class="btn sm soft" data-nav="#/mock">模拟测试</button>
+        </div>
+      </div>`;
+  }
+
+  function mqFiltered(mode, ch) {
+    let arr = MQ.items.slice();
+    if (mode === 'chapter') arr = arr.filter(q => q.lecture === ch);
+    if (mode === 'wrong') arr = arr.filter(q => mqIsWrong(q.id));
+    if (mode === 'fav') arr = arr.filter(q => mqIsFav(q.id));
+    return arr;
+  }
+
+  function mqStart(mode, ch) {
+    let ids = mqFiltered(mode, ch).map(q => q.id);
+    if (mode === 'random') ids = ids.sort(() => Math.random() - 0.5);
+    MQ.sess = { mode, ch: ch || '', ids, idx: 0, picked: null, revealed: false, relOpen: false };
+    go(`#/mcqq?mode=${mode}${ch ? '&ch=' + encodeURIComponent(ch) : ''}`);
+  }
+
+  function mqEnsureSess() {
+    const mode = S.query.get('mode') || 'all';
+    const ch = S.query.get('ch') || '';
+    const s = MQ.sess;
+    if (!s || s.mode !== mode || s.ch !== ch) {
+      let ids = mqFiltered(mode, ch).map(q => q.id);
+      if (mode === 'random') ids = ids.sort(() => Math.random() - 0.5);
+      MQ.sess = { mode, ch, ids, idx: 0, picked: null, revealed: false, relOpen: false };
+    }
+    return MQ.sess;
+  }
+
+  function mqRelBlock(q) {
+    if (!q.related_subjective) return '';
+    const rel = S.byId[q.related_subjective];
+    if (!rel) return '';
+    const type = rel.question_type;
+    const label = { '名词解释': '名词解释', '简答题': '简答题', '论述题': '论述题', '知识点': '知识点' }[type] || '知识点';
+    return `<div class="card rel">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px">
+        <div class="grow">
+          <div class="muted">本题对应 ${esc(label)}</div>
+          <div style="font-weight:600;margin-top:2px">${esc(rel.question)}</div>
+        </div>
+        <button class="btn sm ghost" data-mq-rel>${MQ.relOpen ? '收起' : '查看原知识点'}</button>
+      </div>
+      ${MQ.relOpen ? `<div class="divider"></div>
+        <div class="txt" style="white-space:pre-wrap;font-size:15px">${esc(rel.answer)}</div>` : ''}
+    </div>`;
+  }
+
+  function mqOptionClass(q, k, picked, revealed) {
+    let cls = 'opt';
+    if (revealed && picked) {
+      if (k === q.correct) cls += ' correct';
+      else if (k === picked) cls += ' wrong';
+    }
+    return cls;
+  }
+
+  function viewMCQQ() {
+    const s = mqEnsureSess();
+    if (!s.ids.length) {
+      return `<div class="empty">这一组没有题目。<br><br><button class="btn ghost" data-nav="#/mcq">返回</button></div>`;
+    }
+    if (s.idx >= s.ids.length) s.idx = s.ids.length - 1;
+    const q = MQ.byId[s.ids[s.idx]];
+    const revealed = !!s.picked;
+    const ok = s.picked === q.correct;
+
+    return `
+      <div class="qmeta">
+        <span class="pill">${esc(q.lecture)}</span>
+        <span class="pill">${esc((q.tags && q.tags[0]) || q.subjective_type)}</span>
+        <span class="muted">第 ${s.idx + 1} / ${s.ids.length} 题</span>
+        <button class="fav-btn" data-mq-fav="${q.id}">${mqIsFav(q.id) ? '★ 已收藏' : '☆ 收藏'}</button>
+      </div>
+      <div class="card">
+        <div class="qtext" style="font-size:16.5px">${esc(q.question)}</div>
+        <div class="opts">
+          ${'ABCD'.split('').map(k => `<button class="${mqOptionClass(q, k, s.picked, revealed)}" data-mq-opt="${k}">
+            <span class="k">${k}</span><span>${esc(q.options[k])}</span></button>`).join('')}
+        </div>
+      </div>
+      ${revealed ? `
+        <div class="card" style="border-color:${ok ? '#bfe0cf' : '#ecc4c4'};background:${ok ? 'var(--ok-soft)' : 'var(--bad-soft)'}">
+          <div class="name" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? '回答正确' : '回答错误'} · 正确答案 ${q.correct}</div>
+          <div class="desc">${esc(q.source_kp)}</div>
+        </div>
+        <div class="answer">
+          <h4>解析</h4>
+          <div class="txt">${esc(q.explanation)}</div>
+          <div class="divider"></div>
+          ${'ABCD'.split('').map(k => `<div class="step"><span class="b">${k}</span><span>${esc(q.option_explanations[k] || '')}</span></div>`).join('')}
+        </div>
+        ${mqRelBlock(q)}` : `<div class="muted" style="margin:6px 2px">选一个选项，立刻看对错和解析。</div>`}
+      <div class="controls">
+        <button class="btn ghost" data-mq-step="-1">上一题</button>
+        <button class="btn" data-mq-step="1">${s.idx + 1 >= s.ids.length ? '完成' : '下一题'}</button>
+        <button class="btn ghost" data-nav="#/mcq">返回</button>
+      </div>`;
+  }
+
+  function viewMCQW() {
+    const items = MQ.items.filter(q => mqIsWrong(q.id));
+    const learning = items.filter(q => mqStatus(q.id) !== 'mastered');
+    const mastered = items.length - learning.length;
+    const list = items.length ? items.map(q => {
+      const r = mqRec(q.id) || {};
+      return `<div class="list-item">
+        <div class="t">${esc(q.question)}</div>
+        <div class="m">
+          <span class="pill">${esc(q.lecture)}</span>
+          ${mqStatus(q.id) === 'mastered' ? '<span class="pill g">已掌握</span>' : '<span class="pill y">待复习</span>'}
+          <span>错 ${r.wrongCount || 1} 次</span>
+        </div>
+        <div class="row wrap" style="margin-top:8px">
+          <button class="btn sm soft" data-mq-one="${q.id}">做这道</button>
+          ${mqStatus(q.id) === 'mastered'
+            ? `<button class="btn sm warn" data-mq-master="0" data-id="${q.id}">移回待复习</button>`
+            : `<button class="btn sm ok" data-mq-master="1" data-id="${q.id}">标为已掌握</button>`}
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty">还没有错题。答错的题会自动进来。</div>';
+    return `
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div><div class="name">错题 ${items.length}</div>
+            <div class="desc">待复习 ${learning.length} · 已掌握 ${mastered}</div></div>
+          <button class="btn sm" data-mq-start="wrong">只练错题</button>
+        </div>
+        ${mastered ? `<button class="btn sm ghost" style="margin-top:8px" data-mq-clear>清除已掌握的错题（${mastered}）</button>` : ''}
+      </div>
+      ${list}`;
+  }
+
+  function viewMCQF() {
+    const items = MQ.items.filter(q => mqIsFav(q.id));
+    const list = items.length ? items.map(q => `<div class="list-item">
+        <div class="t">${esc(q.question)}</div>
+        <div class="m"><span class="pill">${esc(q.lecture)}</span><span>${esc(q.source_kp)}</span></div>
+        <div class="row wrap" style="margin-top:8px">
+          <button class="btn sm soft" data-mq-one="${q.id}">做这道</button>
+          <button class="btn sm ghost" data-mq-fav="${q.id}">取消收藏</button>
+        </div>
+      </div>`).join('') : '<div class="empty">还没有收藏。做题时点右上角「☆ 收藏」。</div>';
+    return `
+      <div class="card"><div class="row" style="justify-content:space-between">
+        <div><div class="name">收藏 ${items.length}</div><div class="desc">不熟悉或重点题目集中看</div></div>
+        ${items.length ? '<button class="btn sm" data-mq-start="fav">只练收藏</button>' : ''}
+      </div></div>
+      ${list}`;
+  }
+
+  function viewMockSetup() {
+    const opts = [10, 20, 30, 50].map(n => `<button class="btn ghost" data-mock-n="${n}">${n} 题</button>`).join('');
+    return `
+      <div class="card">
+        <div class="name">模拟测试</div>
+        <div class="desc">随机抽题，答题过程中不显示对错；交卷后给出总分、正确率和错题列表。错题会自动进入错题本。</div>
+      </div>
+      <div class="card">
+        <div class="name" style="font-size:15px">选择题量</div>
+        <div class="row wrap" style="gap:8px;margin-top:10px">${opts}</div>
+      </div>
+      <div class="muted">题库共 ${MQ.items.length} 题。</div>`;
+  }
+
+  function viewMockRun() {
+    const m = MQ.mock;
+    if (!m) return '<div class="empty">没有进行中的测试。<br><br><button class="btn ghost" data-nav="#/mock">去组卷</button></div>';
+    const q = MQ.byId[m.ids[m.idx]];
+    const picked = m.ans[q.id];
+    return `
+      <div class="qmeta">
+        <span class="pill">模拟测试</span>
+        <span class="pill">${esc(q.lecture)}</span>
+        <span class="muted">第 ${m.idx + 1} / ${m.ids.length} 题</span>
+      </div>
+      <div class="card">
+        <div class="qtext" style="font-size:16.5px">${esc(q.question)}</div>
+        <div class="opts">
+          ${'ABCD'.split('').map(k => `<button class="${picked === k ? 'opt correct' : 'opt'}" data-mock-opt="${k}">
+            <span class="k">${k}</span><span>${esc(q.options[k])}</span></button>`).join('')}
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn ghost" data-mock-step="-1">上一题</button>
+        <button class="btn" data-mock-step="1">${m.idx + 1 >= m.ids.length ? '交卷' : '下一题'}</button>
+        <button class="btn ghost" data-mock-quit>退出</button>
+      </div>`;
+  }
+
+  function viewMockRes() {
+    const r = MQ.mockResult;
+    if (!r) return '<div class="empty">还没有测试结果。</div>';
+    const wrongIds = r.ids.filter(id => r.ans[id] !== MQ.byId[id].correct);
+    const wrongList = wrongIds.map(id => {
+      const q = MQ.byId[id];
+      return `<div class="list-item">
+        <div class="t">${esc(q.question)}</div>
+        <div class="m"><span class="pill">${esc(q.lecture)}</span><span>你的答案 ${esc(r.ans[id] || '未答')} · 正确 ${esc(q.correct)}</span></div>
+        <div class="m">${esc(q.answer_text)}</div>
+      </div>`;
+    }).join('');
+    return `
+      <div class="card">
+        <div class="row wrap" style="gap:14px">
+          <div><div class="name">${r.correct}/${r.ids.length}</div><div class="desc">正确题数</div></div>
+          <div><div class="name">${r.ids.length - r.correct}</div><div class="desc">错误题数</div></div>
+          <div><div class="name">${Math.round(100 * r.correct / r.ids.length)}%</div><div class="desc">正确率</div></div>
+        </div>
+      </div>
+      <div class="row" style="gap:10px;margin-bottom:10px">
+        <button class="btn" style="flex:1" data-nav="#/mock">再测一次</button>
+        ${wrongIds.length ? '<button class="btn bad" style="flex:1" data-mq-mock-wrong>只练本次错题</button>' : ''}
+      </div>
+      ${wrongIds.length ? '<div class="sec-title">错题列表</div>' + wrongList : '<div class="card">全对，漂亮。</div>'}`;
+  }
+
+  /* ---------------- 新增模块交互 ---------------- */
+  document.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-wb-start],[data-wb-chapter],[data-wb-toggle],[data-wb-step],[data-wb-mark],[data-wb-ch],[data-mq-start],[data-mq-chapter],[data-mq-opt],[data-mq-step],[data-mq-fav],[data-mq-rel],[data-mq-master],[data-mq-clear],[data-mq-one],[data-mq-mock-wrong],[data-mock-n],[data-mock-opt],[data-mock-step],[data-mock-quit]');
+    if (!el) return;
+
+    // 单词本
+    if (el.dataset.wbStart) {
+      const [mode, scope, ch] = el.dataset.wbStart.split('|');
+      WB.sess = null;
+      go(`#/wbs?mode=${mode}&scope=${scope}${ch ? '&ch=' + encodeURIComponent(ch) : ''}`);
+      return;
+    }
+    if (el.hasAttribute('data-wb-chapter')) {
+      const ch = ($('#wb-ch') || {}).value || '';
+      WB.sess = null;
+      go(`#/wbs?mode=order&scope=all${ch ? '&ch=' + encodeURIComponent(ch) : ''}`);
+      return;
+    }
+    if (el.hasAttribute('data-wb-toggle')) {
+      if (!WB.sess) return;
+      WB.sess.revealed = !WB.sess.revealed;
+      render();
+      return;
+    }
+    if (el.dataset.wbStep) {
+      const s = WB.sess; if (!s) return;
+      const n = s.idx + parseInt(el.dataset.wbStep, 10);
+      if (n < 0) return toast('已经是第一个');
+      if (n >= s.ids.length) { toast('这一组背完了'); return; }
+      s.idx = n; s.revealed = false; render();
+      return;
+    }
+    if (el.dataset.wbMark) {
+      const s = WB.sess; if (!s) return;
+      wbSetStatus(s.ids[s.idx], el.dataset.wbMark);
+      toast(`已标记：${WB_STATUS[el.dataset.wbMark]}`);
+      render();
+      return;
+    }
+
+    // 选择题
+    if (el.dataset.mqStart) { mqStart(el.dataset.mqStart, ''); return; }
+    if (el.hasAttribute('data-mq-chapter')) {
+      const v = ($('#mq-lec') || {}).value || '';
+      mqStart('chapter', v);
+      return;
+    }
+    if (el.dataset.mqOpt) {
+      const s = MQ.sess; if (!s || s.picked) return;
+      const q = MQ.byId[s.ids[s.idx]];
+      s.picked = el.dataset.mqOpt;
+      mqMark(q.id, s.picked === q.correct);
+      render();
+      return;
+    }
+    if (el.dataset.mqStep) {
+      const s = MQ.sess; if (!s) return;
+      const n = s.idx + parseInt(el.dataset.mqStep, 10);
+      if (n < 0) return;
+      if (n >= s.ids.length) {
+        S.log.push({ ts: Date.now(), subject: '金融政策选择题', deck: s.mode + (s.ch ? '·' + s.ch : ''), count: s.ids.length });
+        if (S.log.length > 60) S.log = S.log.slice(-60);
+        saveProgress();
+        toast('这一组做完了');
+        go('#/mcq');
+        return;
+      }
+      s.idx = n; s.picked = null; MQ.relOpen = false; render();
+      return;
+    }
+    if (el.dataset.mqFav) {
+      const on = mqToggleFav(el.dataset.mqFav);
+      toast(on ? '已收藏' : '已取消收藏');
+      render();
+      return;
+    }
+    if (el.hasAttribute('data-mq-rel')) { MQ.relOpen = !MQ.relOpen; render(); return; }
+    if (el.dataset.mqMaster) {
+      mqSetMaster(el.dataset.id, el.dataset.mqMaster === '1');
+      toast(el.dataset.mqMaster === '1' ? '已标为掌握' : '已移回待复习');
+      render();
+      return;
+    }
+    if (el.hasAttribute('data-mq-clear')) {
+      let n = 0;
+      Object.keys(MQ.prog).forEach(id => {
+        if (MQ.prog[id].status === 'mastered' && MQ.prog[id].wrong) { MQ.prog[id].wrong = false; n++; }
+      });
+      idbSet('mcqProgress', MQ.prog);
+      toast(`已清除 ${n} 道已掌握的错题`);
+      render();
+      return;
+    }
+    if (el.dataset.mqOne) {
+      const id = el.dataset.mqOne;
+      MQ.sess = { mode: 'one', ch: '', ids: [id], idx: 0, picked: null, revealed: false };
+      go('#/mcqq?mode=one');
+      return;
+    }
+    if (el.hasAttribute('data-mq-mock-wrong')) {
+      const ids = MQ.mockResult.ids.filter(id => MQ.mockResult.ans[id] !== MQ.byId[id].correct);
+      MQ.sess = { mode: 'mockwrong', ch: '', ids, idx: 0, picked: null, revealed: false };
+      go('#/mcqq?mode=mockwrong');
+      return;
+    }
+
+    // 模拟测试
+    if (el.dataset.mockN) {
+      const n = Math.min(parseInt(el.dataset.mockN, 10), MQ.items.length);
+      const ids = MQ.items.map(q => q.id).sort(() => Math.random() - 0.5).slice(0, n);
+      MQ.mock = { ids, idx: 0, ans: {} };
+      go('#/mockrun');
+      return;
+    }
+    if (el.dataset.mockOpt) {
+      const m = MQ.mock; if (!m) return;
+      m.ans[m.ids[m.idx]] = el.dataset.mockOpt;
+      render();
+      return;
+    }
+    if (el.dataset.mockStep) {
+      const m = MQ.mock; if (!m) return;
+      const n = m.idx + parseInt(el.dataset.mockStep, 10);
+      if (n < 0) return;
+      if (n >= m.ids.length) {
+        const correct = m.ids.filter(id => m.ans[id] === MQ.byId[id].correct).length;
+        m.ids.forEach(id => {
+          if (m.ans[id] !== MQ.byId[id].correct) mqMark(id, false);
+          else mqMark(id, true);
+        });
+        MQ.mockResult = { ids: m.ids.slice(), ans: Object.assign({}, m.ans), correct };
+        MQ.mockLog.push({ ts: Date.now(), n: m.ids.length, correct });
+        if (MQ.mockLog.length > 30) MQ.mockLog = MQ.mockLog.slice(-30);
+        idbSet('mockLog', MQ.mockLog);
+        MQ.mock = null;
+        go('#/mockres');
+        return;
+      }
+      m.idx = n; render();
+      return;
+    }
+    if (el.hasAttribute('data-mock-quit')) {
+      if (!confirm('退出后本次测试成绩不保存，确定退出？')) return;
+      MQ.mock = null;
+      go('#/mock');
+      return;
+    }
+  });
+
+  document.addEventListener('change', (ev) => {
+    if (ev.target.id === 'wb-ch' && S.route[0] === 'wbb') {
+      const v = ev.target.value;
+      go('#/wbb' + (v ? '?ch=' + encodeURIComponent(v) : ''));
+    }
+  });
 
   boot();
 })();
