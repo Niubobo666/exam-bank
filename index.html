@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3b63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="复习题库">
+<title>我的考试复习题库</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+<header id="topbar">
+  <button id="back" class="icon-btn" aria-label="返回" hidden>‹</button>
+  <h1 id="title">我的考试复习题库</h1>
+  <span id="counter" class="counter"></span>
+</header>
+<main id="view"></main>
+<footer id="foot">
+  <span>数据仅保存在本机浏览器</span>
+  <button id="btn-export" class="link">导出记录</button>
+  <button id="btn-import" class="link">恢复记录</button>
+  <input type="file" id="file-import" accept="application/json" hidden>
+</footer>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js?v=3"></script>
+</body>
+</html>
