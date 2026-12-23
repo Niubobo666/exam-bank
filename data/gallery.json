@@ -1,0 +1,266 @@
+[
+ {
+  "id": "pol_img_00",
+  "file": "pol-002-000.jpg",
+  "page": 2,
+  "w": 1200,
+  "h": 1530,
+  "big": true
+ },
+ {
+  "id": "pol_img_01",
+  "file": "pol-009-001.jpg",
+  "page": 9,
+  "w": 1200,
+  "h": 1660,
+  "big": true
+ },
+ {
+  "id": "pol_img_02",
+  "file": "pol-010-002.jpg",
+  "page": 10,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_03",
+  "file": "pol-010-003.jpg",
+  "page": 10,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_04",
+  "file": "pol-010-004.jpg",
+  "page": 10,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_05",
+  "file": "pol-010-005.jpg",
+  "page": 10,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_06",
+  "file": "pol-011-006.jpg",
+  "page": 11,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_07",
+  "file": "pol-011-007.jpg",
+  "page": 11,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_08",
+  "file": "pol-011-008.jpg",
+  "page": 11,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_09",
+  "file": "pol-012-009.jpg",
+  "page": 12,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_10",
+  "file": "pol-012-010.jpg",
+  "page": 12,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_11",
+  "file": "pol-012-011.jpg",
+  "page": 12,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_12",
+  "file": "pol-012-012.jpg",
+  "page": 12,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_13",
+  "file": "pol-012-013.jpg",
+  "page": 12,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_14",
+  "file": "pol-013-014.jpg",
+  "page": 13,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_15",
+  "file": "pol-013-015.jpg",
+  "page": 13,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_16",
+  "file": "pol-013-016.jpg",
+  "page": 13,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_17",
+  "file": "pol-014-017.jpg",
+  "page": 14,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_18",
+  "file": "pol-014-018.jpg",
+  "page": 14,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_19",
+  "file": "pol-014-019.jpg",
+  "page": 14,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_20",
+  "file": "pol-014-020.jpg",
+  "page": 14,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_21",
+  "file": "pol-015-021.jpg",
+  "page": 15,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_22",
+  "file": "pol-015-022.jpg",
+  "page": 15,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_23",
+  "file": "pol-015-023.jpg",
+  "page": 15,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_24",
+  "file": "pol-015-024.jpg",
+  "page": 15,
+  "w": 1500,
+  "h": 76,
+  "big": false
+ },
+ {
+  "id": "pol_img_25",
+  "file": "pol-016-025.jpg",
+  "page": 16,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_26",
+  "file": "pol-016-026.jpg",
+  "page": 16,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_27",
+  "file": "pol-017-027.jpg",
+  "page": 17,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_28",
+  "file": "pol-018-028.jpg",
+  "page": 18,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_29",
+  "file": "pol-019-029.jpg",
+  "page": 19,
+  "w": 1200,
+  "h": 1122,
+  "big": true
+ },
+ {
+  "id": "pol_img_30",
+  "file": "pol-019-030.jpg",
+  "page": 19,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_31",
+  "file": "pol-019-031.jpg",
+  "page": 19,
+  "w": 1500,
+  "h": 129,
+  "big": false
+ },
+ {
+  "id": "pol_img_32",
+  "file": "pol-020-032.jpg",
+  "page": 20,
+  "w": 1200,
+  "h": 1183,
+  "big": true
+ }
+]
