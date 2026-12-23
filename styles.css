@@ -132,3 +132,12 @@ body.no-foot #foot{display:none}
   main{padding:18px 16px}
   .qtext{font-size:18px}
 }
+
+/* ---------- 单词本 ---------- */
+.wb-en{font-size:30px;font-weight:700;line-height:1.25;word-break:break-word;letter-spacing:.2px}
+.wb-cn{margin-top:10px;font-size:20px;font-weight:700;color:var(--brand)}
+.wb-note{margin-top:8px;font-size:14.5px;color:#46586d;line-height:1.62}
+.wb-hint{margin-top:14px;color:#8b99aa;font-size:14px}
+.fav-btn{margin-left:auto;font-size:13px;color:#6b7b8e;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.card.rel{background:#f8fafc;border-left:4px solid var(--brand)}
+@media (max-width:400px){.wb-en{font-size:26px}}
